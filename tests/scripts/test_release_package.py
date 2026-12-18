@@ -108,6 +108,7 @@ def test_linux_release_does_not_require_macos_launcher_assets(
     result = validate(release, tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
     assert not any("assets/macos/fcc-desktop-" in name for name in release[1])
+    assert not any("scripts/build_macos_launcher.py" in name for name in release[2])
 
 
 def test_brightcrest_local_version_release_passes(
