@@ -21,7 +21,7 @@ PRs without changes to those paths must not use a release prefix. Do not edit ve
 Install [uv](https://docs.astral.sh/uv/), then run directly from the checkout. uv automatically installs the Python version required by the project.
 
 ```bash
-git clone https://github.com/Alishahryar1/free-claude-code.git
+git clone https://github.com/Bright-Crest/free-claude-code.git
 cd free-claude-code
 uv run fcc-server
 ```
@@ -60,3 +60,21 @@ Pyrefly warnings fail the check. GitHub CI runs Ruff in check-only mode and also
 - Keep shared Anthropic protocol behavior under `src/free_claude_code/core/anthropic/` rather than importing utilities from another provider.
 - Keep provider-specific configuration in the provider that owns it.
 - Remove dead compatibility code when completing migrations unless preserving a published interface is explicitly required.
+
+## Bright-Crest Release
+
+Bright-Crest does not publish automatically after a merge and does not publish to
+PyPI. Create releases manually from a clean, up-to-date `main` checkout on Linux.
+The release host needs Git, uv, GitHub CLI, and an authenticated `gh` session.
+
+```bash
+git switch main
+git pull --ff-only origin main
+gh auth status
+sh scripts/release.sh 6.19.84+brightcrest.1
+```
+
+The script creates the local version tag, builds the wheel and source archive,
+validates their contents and metadata, pushes the tag, creates or resumes the
+GitHub Release, and verifies the uploaded files. It does not invoke GitHub Actions,
+compile macOS binaries, or publish to PyPI.
