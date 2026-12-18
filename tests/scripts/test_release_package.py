@@ -25,8 +25,6 @@ def release(tmp_path: Path):
         "LICENSE": "license",
         "scripts/update/fcc-update": "#!/bin/sh\n",
         "scripts/update/fcc-update.cmd": "@echo off\n",
-        "scripts/build_macos_launcher.py": "# native build\n",
-        "scripts/macos/launcher.m": "// launcher\n",
         "src/free_claude_code/__init__.py": "",
         "src/free_claude_code/cli.py": "",
         "src/free_claude_code/desktop.py": "",
@@ -36,11 +34,6 @@ def release(tmp_path: Path):
     for name, content in files.items():
         write(repo, name, content)
     git(repo, "add", ".")
-    # Generated templates are deliberately absent from git ls-files.
-    for architecture in ("arm64", "x86_64"):
-        files[f"src/free_claude_code/assets/macos/fcc-desktop-{architecture}"] = (
-            architecture
-        )
     metadata = "Name: free-claude-code\nVersion: 1.2.3\n"
     wheel = {
         name.removeprefix("src/"): content
@@ -109,6 +102,15 @@ def test_complete_release_passes(
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_linux_release_does_not_require_macos_launcher_assets(
+    release: tuple[Path, dict[str, str], dict[str, str]], tmp_path: Path
+) -> None:
+    result = validate(release, tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not any("assets/macos/fcc-desktop-" in name for name in release[1])
+    assert not any("scripts/build_macos_launcher.py" in name for name in release[2])
+
+
 def test_brightcrest_local_version_release_passes(
     release: tuple[Path, dict[str, str], dict[str, str]], tmp_path: Path
 ) -> None:
@@ -124,8 +126,6 @@ def test_brightcrest_local_version_release_passes(
         "scripts/fcc-update.cmd",
         "entry_points.txt",
         "METADATA",
-        "assets/macos/fcc-desktop-arm64",
-        "assets/macos/fcc-desktop-x86_64",
     ],
 )
 def test_missing_wheel_or_sdist_content_fails(
@@ -168,24 +168,3 @@ def test_mismatched_metadata_fails(
     result = validate(release, tmp_path)
     assert result.returncode != 0
     assert "metadata" in result.stdout.lower()
-
-
-def test_mismatched_native_templates_fail(
-    release: tuple[Path, dict[str, str], dict[str, str]], tmp_path: Path
-) -> None:
-    release[1]["free_claude_code/assets/macos/fcc-desktop-arm64"] = "different"
-    result = validate(release, tmp_path)
-    assert result.returncode != 0
-    assert "template" in result.stdout.lower()
-
-
-@pytest.mark.parametrize(
-    "name", ["scripts/macos/launcher.m", "scripts/build_macos_launcher.py"]
-)
-def test_native_sources_required_in_sdist(
-    release: tuple[Path, dict[str, str], dict[str, str]], tmp_path: Path, name: str
-) -> None:
-    del release[2][f"free_claude_code-1.2.3/{name}"]
-    result = validate(release, tmp_path)
-    assert result.returncode != 0
-    assert "missing" in result.stdout.lower()

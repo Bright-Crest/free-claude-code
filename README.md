@@ -85,7 +85,14 @@ Open **Free Claude Code** from your desktop or Start menu.
 
 #### macOS
 
-Open **Free Claude Code** from your desktop or Applications folder.
+Run the menu-bar client from Terminal:
+
+```bash
+fcc-desktop
+```
+
+Bright-Crest releases do not bundle a Finder `.app` launcher. This keeps the
+release build independent of macOS and Xcode.
 
 #### Linux
 
@@ -95,9 +102,9 @@ Run:
 fcc-server
 ```
 
-FCC opens the Admin UI after starting. On Windows and macOS, use the tray or
-menu-bar icon to open Admin, restart, or quit. When using `fcc-server`, keep its
-terminal open.
+FCC opens the Admin UI after starting. On Windows, use the desktop tray icon;
+on macOS, run `fcc-desktop` to use the menu-bar controls. When using
+`fcc-server`, keep its terminal open.
 
 <a id="nvidia-nim-provider"></a>
 

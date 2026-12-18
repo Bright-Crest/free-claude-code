@@ -59,7 +59,6 @@ install_stage_number=0
 install_stage_count=0
 install_cancelled=0
 fcc_verified=0
-desktop_ready=0
 installer_path=$0
 # With a piped installer, $0 names the shell, which may be an existing binary.
 case "${installer_path##*/}" in
@@ -1698,21 +1697,11 @@ shell_quote() {
     printf "'%s'" "$escaped"
 }
 
-install_macos_desktop_app() {
-    [ "$(uname -s)" = "Darwin" ] || return 0
-    if [ "$dry_run" -eq 1 ]; then
-        print_command fcc-desktop --install-macos-app
-        return 0
-    fi
-    run "$tool_bin/fcc-desktop" --install-macos-app
-}
 
 show_installer_next_steps() {
-    if [ "$desktop_ready" -eq 1 ]; then
-        printf '\nFree Claude Code is installed and verified. Open Free Claude Code from Applications or the desktop to run it in the background.\n'
-        printf 'For terminal use, start the proxy with: fcc-server\n'
-    else
-        printf '\nFree Claude Code is installed and verified. Start the proxy with: fcc-server\n'
+    printf '\nFree Claude Code is installed and verified. Start the proxy with: fcc-server\n'
+    if [ "$(uname -s)" = "Darwin" ]; then
+        printf 'To launch the macOS menu-bar client, run: fcc-desktop\n'
     fi
     if [ "$install_claude" -eq 1 ]; then
         printf 'Run Claude Code with: fcc-claude\n'
@@ -1946,7 +1935,6 @@ printf '\n'
 [ "$enable_rtk_headroom" -eq 0 ] || printf '  Run RTK + Headroom setup for supported selected agents.\n'
 printf 'Press Ctrl+C to cancel. You can rerun the installer afterward.\n'
 pending_steps=$(printf 'uv\n%s\nFCC package\nPATH configuration\nFCC verification\n' "$pending_steps"
-    [ "$(uname -s)" != Darwin ] || printf 'Desktop integration\n'
     [ "$enable_rtk_headroom" -eq 0 ] || printf 'Headroom verification\nRTK configuration\nHeadroom configuration\n'
 )
 install_stage_count=$(printf '%s\n' "$pending_steps" | wc -l)
@@ -1990,11 +1978,6 @@ install_free_claude_code
 
 configure_and_verify_free_claude_code
 
-if [ "$(uname -s)" = "Darwin" ]; then
-    start_install_step "Desktop integration" "Installing the Free Claude Code desktop launcher"
-    install_macos_desktop_app
-    desktop_ready=1
-fi
 if [ "$enable_rtk_headroom" -eq 1 ]; then
     start_install_step "Headroom verification"
     ensure_headroom
