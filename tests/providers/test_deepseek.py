@@ -11,6 +11,7 @@ import pytest
 from openai import BadRequestError
 
 from free_claude_code.application.errors import InvalidRequestError
+from free_claude_code.application.model_metadata import ProviderModelInfo
 from free_claude_code.config.constants import ANTHROPIC_DEFAULT_MAX_OUTPUT_TOKENS
 from free_claude_code.config.provider_catalog import DEEPSEEK_DEFAULT_BASE
 from free_claude_code.core.anthropic.models import (
@@ -24,7 +25,6 @@ from free_claude_code.core.anthropic.sse import parse_sse_text
 from free_claude_code.core.json_types import JsonObject, JsonValue
 from free_claude_code.core.model_capabilities import ModelInputModality
 from free_claude_code.core.openai_responses.models import OpenAIResponsesRequest
-from free_claude_code.application.model_metadata import ProviderModelInfo
 from free_claude_code.providers.base import ProviderConfig
 from free_claude_code.providers.deepseek import DeepSeekProvider
 from tests.provider_calls import provider_call
@@ -63,8 +63,10 @@ def deepseek_provider(deepseek_config: ProviderConfig):
 async def test_list_model_infos_preserves_deepseek_capabilities(
     deepseek_provider: DeepSeekProvider,
 ) -> None:
-    deepseek_provider._list_models_payload = AsyncMock(
-        return_value={
+    with patch.object(
+        deepseek_provider, "_list_models_payload", new_callable=AsyncMock
+    ) as list_models_payload:
+        list_models_payload.return_value = {
             "object": "list",
             "data": [
                 {
@@ -81,9 +83,8 @@ async def test_list_model_infos_preserves_deepseek_capabilities(
                 },
             ],
         }
-    )
 
-    model_infos = await deepseek_provider.list_model_infos()
+        model_infos = await deepseek_provider.list_model_infos()
     by_id = {model.model_id: model for model in model_infos}
 
     assert by_id == {
