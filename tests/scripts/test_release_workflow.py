@@ -76,12 +76,22 @@ def test_fork_release_is_tagged_and_publishes_only_github_assets() -> None:
         "startsWith(github.ref, 'refs/tags/v') && contains(github.ref, '+brightcrest.')"
     )
     assert publish["permissions"] == {"contents": "write"}
-    build = next(s for s in publish["steps"] if s.get("name") == "Build and validate distributions")
+    build = next(
+        step
+        for step in publish["steps"]
+        if step.get("name") == "Build and validate distributions"
+    )
     assert "uv build --no-sources --out-dir dist" in build["run"]
     assert "scripts/validate_release.py" in build["run"]
-    release = next(s for s in publish["steps"] if s.get("name") == "Publish GitHub Release")
+    release = next(
+        step
+        for step in publish["steps"]
+        if step.get("name") == "Publish GitHub Release"
+    )
     assert "gh release create" in release["run"]
-    assert "uv publish" not in "\n".join(s.get("run", "") for s in publish["steps"])
+    assert "uv publish" not in "\n".join(
+        step.get("run", "") for step in publish["steps"]
+    )
 
 
 def test_title_edits_only_trigger_the_separate_required_check() -> None:
