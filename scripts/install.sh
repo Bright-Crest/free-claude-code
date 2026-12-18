@@ -19,6 +19,9 @@ RTK_VERSION="0.44.2"
 HEADROOM_PACKAGE="headroom-ai[mcp]==0.40.0"
 RTK_RELEASE_BASE_URL="https://github.com/rtk-ai/rtk/releases/download/v$RTK_VERSION"
 UV_INSTALL_URL="https://astral.sh/uv/install.sh"
+FCC_REPOSITORY="Bright-Crest/free-claude-code"
+FCC_RELEASE_BASE_URL="https://github.com/$FCC_REPOSITORY/releases"
+FCC_RAW_BASE_URL="https://raw.githubusercontent.com/$FCC_REPOSITORY"
 # Include retired entry points so updates reject older FCC processes before replacement.
 FCC_COMMANDS="fcc-desktop fcc-server fcc-claude fcc-codex fcc-pi fcc-opencode fcc-cline fcc-hermes fcc-dsh fcc-grok fcc-muse fcc-aider fcc-agy fcc-doctor fcc-update fcc-init free-claude-code"
 
@@ -152,7 +155,8 @@ print_installer_retry() {
     else
         installer_ref=main
         [ -z "$fcc_install_version" ] || installer_ref="v$fcc_install_version"
-        printf "curl -fsSL 'https://raw.githubusercontent.com/Alishahryar1/free-claude-code/%s/scripts/install.sh' | " "$installer_ref"
+        installer_ref=$(printf '%s' "$installer_ref" | sed 's/+/%2B/g')
+        printf "curl -fsSL '%s/%s/scripts/install.sh' | " "$FCC_RAW_BASE_URL" "$installer_ref"
         if [ -n "$fcc_install_version" ]; then
             printf 'FCC_INSTALL_VERSION='
             shell_quote "$fcc_install_version"
@@ -1623,10 +1627,10 @@ parse_args() {
 validate_args() {
     if [ -n "$fcc_install_version" ]; then
         case "$fcc_install_version" in
-            *[!0-9.]*) fail "FCC_INSTALL_VERSION must be a canonical major.minor.patch release." ;;
+            *[!0-9.+]*) fail "FCC_INSTALL_VERSION must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH+brightcrest.N." ;;
         esac
-        printf '%s\n' "$fcc_install_version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' ||
-            fail "FCC_INSTALL_VERSION must be a canonical major.minor.patch release."
+        printf '%s\n' "$fcc_install_version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\+brightcrest\.(0|[1-9][0-9]*))?$' ||
+            fail "FCC_INSTALL_VERSION must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH+brightcrest.N."
     fi
     if [ -n "$torch_backend" ] && [ "$voice_local" -ne 1 ]; then
         fail "--torch-backend requires --voice-local."
@@ -1635,22 +1639,21 @@ validate_args() {
 
 package_spec() {
     if [ "$voice_local" -eq 1 ]; then
-        printf '%s' 'free-claude-code[voice_local]'
+        package_name='free-claude-code[voice_local]'
     else
-        printf '%s' 'free-claude-code'
+        package_name='free-claude-code'
     fi
-    if [ -n "$fcc_install_version" ]; then
-        printf '==%s' "$fcc_install_version"
-    elif [ "$dry_run" -eq 1 ]; then
-        printf '%s' '==<selected-release>'
-    fi
+    version=${fcc_install_version:-<selected-release>}
+    encoded_version=$(printf '%s' "$version" | sed 's/+/%2B/g')
+    wheel_url="https://github.com/$FCC_REPOSITORY/releases/download/v$encoded_version/free_claude_code-$encoded_version-py3-none-any.whl"
+    printf '%s @ %s' "$package_name" "$wheel_url"
 }
 
 install_free_claude_code() {
     assert_no_fcc_processes_running
     spec=$(package_spec)
 
-    set -- uv tool install --refresh-package free-claude-code
+    set -- uv tool install --refresh-package free-claude-code --from "$spec"
     if [ "$(uname -s)" = "Darwin" ]; then
         # Keep interpreter discovery outside the caller's project. uv can select
         # an installed +gil build but needs the plain version to download it.
@@ -1665,7 +1668,7 @@ install_free_claude_code() {
     if [ -n "$torch_backend" ]; then
         set -- "$@" --torch-backend "$torch_backend"
     fi
-    run "$@" "$spec"
+    run "$@" free-claude-code
 }
 
 configure_and_verify_free_claude_code() {
@@ -1759,24 +1762,30 @@ installed_fcc_version() {
 }
 
 compare_fcc_versions() {
-    # Prints older, current, or newer for an installed version against a release.
+    # Compare canonical upstream releases and Bright-Crest PEP 440 local builds.
     printf '%s %s\n' "$1" "$2" | awk '
-        function parse(value, parts) {
-            if (!match(value, /^[0-9]+[.][0-9]+[.][0-9]+/)) return 0
-            split(substr(value, 1, RLENGTH), parts, ".")
-            parts[4] = substr(value, RLENGTH + 1)
+        function parse(value, parts, base, suffix) {
+            if (!match(value, /^[0-9]+[.][0-9]+[.][0-9]+(\+brightcrest\.[0-9]+)?$/)) return 0
+            base = value
+            sub(/\+brightcrest\.[0-9]+$/, "", base)
+            split(base, parts, ".")
+            suffix = substr(value, length(base) + 1)
+            parts[4] = 0
+            if (suffix != "") {
+                sub(/^\+brightcrest\./, "", suffix)
+                parts[4] = suffix + 0
+            }
             return 1
         }
         {
-            if (!parse($1, installed) || !parse($2, release) || release[4] != "") exit 1
+            if (!parse($1, installed) || !parse($2, release)) exit 1
             for (i = 1; i <= 3; i++) {
                 if (installed[i] + 0 > release[i] + 0) { print "newer"; exit }
                 if (installed[i] + 0 < release[i] + 0) { print "older"; exit }
             }
-            # Local and post builds follow the release; dev and pre-releases precede it.
-            if (installed[4] == "") print "current"
-            else if (installed[4] ~ /^([+]|[.]post)/) print "newer"
-            else print "older"
+            if (installed[4] > release[4]) print "newer"
+            else if (installed[4] < release[4]) print "older"
+            else print "current"
         }
     '
 }
@@ -1798,17 +1807,19 @@ fcc_update_is_needed() {
 }
 
 dispatch_release() {
-    release_base="https://github.com/Alishahryar1/free-claude-code/releases"
+    release_base=$FCC_RELEASE_BASE_URL
     if [ -z "$fcc_install_version" ]; then
         selected_url=$(curl -fsSL --max-time 10 --max-redirs 5 -o /dev/null -w '%{url_effective}' "$release_base/latest") ||
             fail "Could not resolve the latest completed FCC release."
+        selected_url=$(printf '%s' "$selected_url" | sed 's/%2[Bb]/+/g')
         case "$selected_url" in
             "$release_base/tag/v"[0-9]*) fcc_install_version=${selected_url#"$release_base/tag/v"} ;;
             *) fail "GitHub returned an unexpected FCC release URL." ;;
         esac
         validate_args
     fi
-    if ! selected_installer=$(curl -fsSL --max-time 10 --max-redirs 5 "https://raw.githubusercontent.com/Alishahryar1/free-claude-code/v$fcc_install_version/scripts/install.sh") ||
+    encoded_version=$(printf '%s' "$fcc_install_version" | sed 's/+/%2B/g')
+    if ! selected_installer=$(curl -fsSL --max-time 10 --max-redirs 5 "$FCC_RAW_BASE_URL/v$encoded_version/scripts/install.sh") ||
         [ -z "$selected_installer" ] || ! sh -n -c "$selected_installer"; then
         print_installer_retry >&2
         fail "Could not load the installer for FCC $fcc_install_version."
@@ -1855,7 +1866,8 @@ parse_toolchain_requirements() {
 }
 
 load_toolchain() {
-    metadata_url="https://raw.githubusercontent.com/Alishahryar1/free-claude-code/v$fcc_install_version/pyproject.toml"
+    encoded_version=$(printf '%s' "$fcc_install_version" | sed 's/+/%2B/g')
+    metadata_url="$FCC_RAW_BASE_URL/v$encoded_version/pyproject.toml"
     if ! toolchain_text=$(curl -fsSL --max-time 10 --max-redirs 5 "$metadata_url"); then
         print_installer_retry >&2
         fail "Could not fetch toolchain requirements for FCC $fcc_install_version."
