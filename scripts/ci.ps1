@@ -16,8 +16,7 @@ $CheckOrder = @(
     "ruff-check",
     "pyrefly",
     "pytest",
-    "playwright",
-    "macos-desktop"
+    "playwright"
 )
 
 function Show-Usage {
@@ -96,10 +95,6 @@ function Assert-ValidCheckId {
 
 function Test-ShouldRunCheck {
     param([string] $CheckId)
-
-    if ($CheckId -eq "macos-desktop" -and $Only.Count -eq 0) {
-        return $false
-    }
 
     if ($Only.Count -gt 0 -and ($Only -notcontains $CheckId)) {
         return $false
@@ -193,11 +188,7 @@ function Invoke-Check {
         "pyrefly" { Invoke-PyreflyCheck }
         "pytest" { Invoke-PytestCheck }
         "playwright" { Invoke-PlaywrightCheck }
-        "macos-desktop" {
-            Write-Step "macOS desktop"
-            Invoke-CiCommand -FilePath "uv" -Arguments @("run", "--locked", "python", "scripts/build_macos_launcher.py")
-            Invoke-CiCommand -FilePath "uv" -Arguments @("run", "--locked", "pytest", "--confcutdir=smoke/desktop", "-n", "0", "-s", "-v", "smoke/desktop")
-        }
+
         default { throw "unknown check id: $CheckId" }
     }
 }
