@@ -23,6 +23,8 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 cd "$ROOT"
 
+[ "$(uname -s)" = "Linux" ] || fail "Run the release builder on Linux."
+
 for command_name in git gh uv; do
     command -v "$command_name" >/dev/null 2>&1 || fail "$command_name is required."
 done
@@ -64,7 +66,11 @@ else
 fi
 
 BUILD_DIR=$(mktemp -d /tmp/fcc-release.XXXXXX)
-trap 'rm -rf "$BUILD_DIR"' EXIT HUP INT TERM
+cleanup() { rm -rf "$BUILD_DIR"; }
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 WHEEL_NAME=free_claude_code-$VERSION-py3-none-any.whl
 SDIST_NAME=free_claude_code-$VERSION.tar.gz
