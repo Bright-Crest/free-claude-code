@@ -71,12 +71,13 @@ The release host needs Git, uv, GitHub CLI, and an authenticated `gh` session.
 git switch main
 git pull --ff-only origin main
 gh auth status
-sh scripts/release.sh 6.19.84+brightcrest.2
+sh scripts/release.sh 6.19.84+brightcrest.3
 ```
 
-The earlier tag `v6.19.84+brightcrest.1` is already reserved by a commit from
-before the Linux release simplification and has no published Release. Do not move
-or reuse it; the first publishable build from the current `main` is `+brightcrest.2`.
+The earlier tag `v6.19.84+brightcrest.1` is reserved by a commit from before the
+Linux release simplification. The published `v6.19.84+brightcrest.2` release has a
+POSIX bootstrap-installer version-validation bug. Do not move or overwrite either
+tag; after the installer fix is merged, the next corrected release is `+brightcrest.3`.
 
 The script creates the local version tag, builds the wheel and source archive,
 validates their contents and metadata, pushes the tag, creates or resumes the
