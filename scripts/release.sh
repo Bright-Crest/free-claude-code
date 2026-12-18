@@ -81,10 +81,13 @@ if [ "$REMOTE_TAG_EXISTS" -eq 0 ]; then
     git push origin "refs/tags/$TAG"
 fi
 
-if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-    printf 'Release %s already exists; replacing its two distribution assets.\n' "$TAG"
+RELEASE_DRAFT=$(gh release view "$TAG" --repo "$REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || printf 'missing')
+if [ "$RELEASE_DRAFT" = "true" ]; then
+    printf 'Resuming draft Release %s.\n' "$TAG"
     gh release upload "$TAG" "$WHEEL" "$SDIST" --repo "$REPOSITORY" --clobber
     gh release edit "$TAG" --repo "$REPOSITORY" --draft=false --latest
+elif [ "$RELEASE_DRAFT" = "false" ]; then
+    printf 'Release %s is already published; verifying without modifying it.\n' "$TAG"
 else
     gh release create "$TAG" "$WHEEL" "$SDIST" \
         --repo "$REPOSITORY" \
