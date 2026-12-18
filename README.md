@@ -73,7 +73,8 @@ Windows PowerShell:
 & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/Bright-Crest/free-claude-code/main/scripts/install.ps1")))
 ```
 
-When prompted, choose at least one coding agent and optionally enable [RTK](https://github.com/rtk-ai/rtk) + [Headroom](https://github.com/headroomlabs-ai/headroom) token optimization for supported agents.\n
+When prompted, choose at least one coding agent and optionally enable [RTK](https://github.com/rtk-ai/rtk) + [Headroom](https://github.com/headroomlabs-ai/headroom) token optimization for supported agents.
+
 Bright-Crest builds use a PEP 440 local version suffix such as `6.19.84+brightcrest.1` and are installed from this fork's GitHub Releases, not from the upstream PyPI project.
 
 ### 2. Start FCC
