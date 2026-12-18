@@ -11,6 +11,7 @@ import pytest
 from openai import BadRequestError
 
 from free_claude_code.application.errors import InvalidRequestError
+from free_claude_code.application.model_metadata import ProviderModelInfo
 from free_claude_code.config.constants import ANTHROPIC_DEFAULT_MAX_OUTPUT_TOKENS
 from free_claude_code.config.provider_catalog import DEEPSEEK_DEFAULT_BASE
 from free_claude_code.core.anthropic.models import (
@@ -22,6 +23,7 @@ from free_claude_code.core.anthropic.models import (
 )
 from free_claude_code.core.anthropic.sse import parse_sse_text
 from free_claude_code.core.json_types import JsonObject, JsonValue
+from free_claude_code.core.model_capabilities import ModelInputModality
 from free_claude_code.core.openai_responses.models import OpenAIResponsesRequest
 from free_claude_code.providers.base import ProviderConfig
 from free_claude_code.providers.deepseek import DeepSeekProvider
@@ -55,6 +57,52 @@ def deepseek_config():
 @pytest.fixture
 def deepseek_provider(deepseek_config: ProviderConfig):
     return DeepSeekProvider(deepseek_config, admission=immediate_admission())
+
+
+@pytest.mark.asyncio
+async def test_list_model_infos_preserves_deepseek_capabilities(
+    deepseek_provider: DeepSeekProvider,
+) -> None:
+    with patch.object(
+        deepseek_provider, "_list_models_payload", new_callable=AsyncMock
+    ) as list_models_payload:
+        list_models_payload.return_value = {
+            "object": "list",
+            "data": [
+                {
+                    "id": "deepseek-flash",
+                    "context_window": 1_048_576,
+                    "max_output_tokens": 393_216,
+                    "input_modalities": ["text", "image"],
+                },
+                {
+                    "id": "deepseek-v4-pro",
+                    "context_window": 1_048_576,
+                    "max_output_tokens": 393_216,
+                    "input_modalities": ["text"],
+                },
+            ],
+        }
+
+        model_infos = await deepseek_provider.list_model_infos()
+    by_id = {model.model_id: model for model in model_infos}
+
+    assert by_id == {
+        "deepseek-flash": ProviderModelInfo(
+            model_id="deepseek-flash",
+            context_window_tokens=1_048_576,
+            max_output_tokens=393_216,
+            input_modalities=frozenset(
+                {ModelInputModality.TEXT, ModelInputModality.IMAGE}
+            ),
+        ),
+        "deepseek-v4-pro": ProviderModelInfo(
+            model_id="deepseek-v4-pro",
+            context_window_tokens=1_048_576,
+            max_output_tokens=393_216,
+            input_modalities=frozenset({ModelInputModality.TEXT}),
+        ),
+    }
 
 
 def test_default_base_url_alias() -> None:

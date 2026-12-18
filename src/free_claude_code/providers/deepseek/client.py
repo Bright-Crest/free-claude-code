@@ -13,6 +13,7 @@ from free_claude_code.providers.openai_chat import (
     OpenAIChatBehavior,
     OpenAIChatProfile,
     OpenAIChatProvider,
+    OpenAIModelListing,
     usage_int,
 )
 
@@ -25,6 +26,11 @@ from .compat import (
 _PROFILE = OpenAIChatProfile(
     DEEPSEEK_REQUEST_POLICY,
     NO_REASONING,
+    model_listing=OpenAIModelListing(
+        input_modalities_path=("input_modalities",),
+        context_window_tokens_path=("context_window",),
+        max_output_tokens_path=("max_output_tokens",),
+    ),
 )
 
 
