@@ -1626,7 +1626,7 @@ parse_args() {
 validate_args() {
     if [ -n "$fcc_install_version" ]; then
         case "$fcc_install_version" in
-            *[!0-9.+]*) fail "FCC_INSTALL_VERSION must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH+brightcrest.N." ;;
+            *[!0-9.+a-z]*) fail "FCC_INSTALL_VERSION must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH+brightcrest.N." ;;
         esac
         printf '%s\n' "$fcc_install_version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\+brightcrest\.(0|[1-9][0-9]*))?$' ||
             fail "FCC_INSTALL_VERSION must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH+brightcrest.N."
