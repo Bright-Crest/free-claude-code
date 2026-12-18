@@ -34,7 +34,6 @@ Checks (in order):
   pyrefly        uv run pyrefly check
   pytest         uv run pytest -v --tb=short
   playwright     Install Chromium and run deterministic Admin browser tests
-  macos-desktop  Build and test the native app (macOS GUI required, -Only)
 
 Options:
   -Only ID              Run only the given check (repeatable)
