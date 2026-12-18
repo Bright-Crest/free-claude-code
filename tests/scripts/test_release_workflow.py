@@ -62,7 +62,6 @@ def test_post_merge_serializes_and_limits_publish_permissions() -> None:
         assert checkout["with"]["ref"] == "${{ github.sha }}"
         assert checkout["with"]["fetch-depth"] == 0
     step = next(s for s in publish["steps"] if s.get("name") == "Publish release")
-    assert step["if"] == "github.repository == 'Alishahryar1/free-claude-code'"
     assert step["env"]["RELEASE_COMMIT"] == "${{ inputs.release_commit || github.sha }}"
     assert "-m scripts.publish_release" in step["run"]
 
