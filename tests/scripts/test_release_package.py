@@ -61,24 +61,40 @@ def release(tmp_path: Path):
     return repo, wheel, sdist
 
 
-def validate(release: tuple[Path, dict[str, str], dict[str, str]], tmp_path: Path):
+def validate(
+    release: tuple[Path, dict[str, str], dict[str, str]],
+    tmp_path: Path,
+    version: str = "1.2.3",
+):
     repo, wheel, sdist = release
+    wheel_files = {
+        name.replace("1.2.3", version): body.replace(
+            "Version: 1.2.3", f"Version: {version}"
+        )
+        for name, body in wheel.items()
+    }
+    sdist_files = {
+        name.replace("1.2.3", version): body.replace(
+            "Version: 1.2.3", f"Version: {version}"
+        )
+        for name, body in sdist.items()
+    }
     dist = tmp_path / "built"
     dist.mkdir()
     (dist / ".gitignore").write_text("*")
     with zipfile.ZipFile(
-        dist / "free_claude_code-1.2.3-py3-none-any.whl", "w"
+        dist / f"free_claude_code-{version}-py3-none-any.whl", "w"
     ) as archive:
-        for name, body in wheel.items():
+        for name, body in wheel_files.items():
             archive.writestr(name, body)
-    with tarfile.open(dist / "free_claude_code-1.2.3.tar.gz", "w:gz") as archive:
-        for name, body in sdist.items():
+    with tarfile.open(dist / f"free_claude_code-{version}.tar.gz", "w:gz") as archive:
+        for name, body in sdist_files.items():
             data = body.encode()
             info = tarfile.TarInfo(name)
             info.size = len(data)
             archive.addfile(info, io.BytesIO(data))
     return subprocess.run(
-        [sys.executable, str(VALIDATOR), str(dist), "--version", "1.2.3"],
+        [sys.executable, str(VALIDATOR), str(dist), "--version", version],
         cwd=repo,
         capture_output=True,
         text=True,
@@ -90,6 +106,13 @@ def test_complete_release_passes(
     release: tuple[Path, dict[str, str], dict[str, str]], tmp_path: Path
 ) -> None:
     result = validate(release, tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_brightcrest_local_version_release_passes(
+    release: tuple[Path, dict[str, str], dict[str, str]], tmp_path: Path
+) -> None:
+    result = validate(release, tmp_path, "1.2.3+brightcrest.1")
     assert result.returncode == 0, result.stdout + result.stderr
 
 
