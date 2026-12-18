@@ -155,42 +155,46 @@ def test_codex_catalog_accepts_direct_provider_slugs_without_a_provider_registry
 def test_codex_catalog_projects_known_capabilities_and_preserves_unknown_defaults() -> (
     None
 ):
-    catalog = build_codex_model_catalog(
-        catalog_models_from_response(
-            {
-                "data": [
-                    {
-                        "id": "provider/vision-reasoning",
-                        "provider_model_ref": "provider/vision-reasoning",
-                        "supportsReasoning": True,
-                        "inputModalities": ["text", "image"],
-                        "contextWindow": 131072,
-                        "maxCompletionTokens": 8192,
-                    },
-                    {
-                        "id": "claude-3-freecc-no-thinking/provider/text-only",
-                        "provider_model_ref": "provider/text-only",
-                        "supportsReasoning": False,
-                        "inputModalities": ["text"],
-                        "maxCompletionTokens": 4096,
-                    },
-                    {
-                        "id": "provider/unknown",
-                        "provider_model_ref": "provider/unknown",
-                    },
-                ]
-            }
-        )
+    models = catalog_models_from_response(
+        {
+            "data": [
+                {
+                    "id": "provider/vision-reasoning",
+                    "provider_model_ref": "provider/vision-reasoning",
+                    "supportsReasoning": True,
+                    "inputModalities": ["text", "image"],
+                    "contextWindow": 1048576,
+                    "contextWindowSource": "provider",
+                    "maxCompletionTokens": 393216,
+                },
+                {
+                    "id": "claude-3-freecc-no-thinking/provider/text-only",
+                    "provider_model_ref": "provider/text-only",
+                    "supportsReasoning": False,
+                    "inputModalities": ["text"],
+                    "contextWindow": 1048576,
+                    "contextWindowSource": "default",
+                    "maxCompletionTokens": 4096,
+                },
+                {
+                    "id": "provider/unknown",
+                    "provider_model_ref": "provider/unknown",
+                },
+            ]
+        }
     )
+    catalog = build_codex_model_catalog(models)
 
     vision, text_only, unknown = _catalog_models(catalog)
+    assert models[0].context_window_tokens == 1048576
+    assert models[0].max_output_tokens == 393216
     assert vision["input_modalities"] == ["text", "image"]
     assert vision["default_reasoning_level"] == "medium"
     assert vision["supported_reasoning_levels"]
     assert vision["supports_reasoning_summaries"] is True
     assert vision["default_reasoning_summary"] == "none"
-    assert vision["context_window"] == 131072
-    assert vision["max_context_window"] == 131072
+    assert vision["context_window"] == 1048576
+    assert vision["max_context_window"] == 1048576
 
     assert text_only["input_modalities"] == ["text"]
     assert "default_reasoning_level" not in text_only
