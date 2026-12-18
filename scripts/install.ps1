@@ -1819,15 +1819,13 @@ function Install-FreeClaudeCode {
         "install",
         "--refresh-package",
         "free-claude-code",
-        "--from",
-        $packageSpec,
         "--python",
         $PythonRequest
     )
     if (-not [string]::IsNullOrWhiteSpace($TorchBackend)) {
         $arguments += @("--torch-backend", $TorchBackend)
     }
-    $arguments += "free-claude-code"
+    $arguments += $packageSpec
 
     $uvPath = "uv"
     if (-not $DryRun) {
