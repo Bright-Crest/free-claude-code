@@ -1668,7 +1668,7 @@ install_free_claude_code() {
     if [ -n "$torch_backend" ]; then
         set -- "$@" --torch-backend "$torch_backend"
     fi
-    run "$@" free-claude-code
+    run "$@" "$spec"
 }
 
 configure_and_verify_free_claude_code() {
