@@ -69,7 +69,7 @@ def test_fork_release_is_tagged_and_publishes_only_github_assets() -> None:
     assert set(events) == {"push"}
     push = events["push"]
     assert push is not None
-    assert push["tags"] == ["v*+brightcrest.*"]
+    assert push["tags"] == [r"v*\+brightcrest.*"]
 
     publish = config["jobs"]["publish"]
     assert publish["if"] == (
