@@ -101,6 +101,7 @@ jobs:
           sync-dependencies: "false"
 
       - name: Publish release
+        if: github.repository == 'Alishahryar1/free-claude-code'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_REPOSITORY: ${{ github.repository }}

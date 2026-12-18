@@ -58,8 +58,30 @@ def test_post_merge_serializes_and_limits_publish_permissions() -> None:
         assert checkout["with"]["ref"] == "${{ github.sha }}"
         assert checkout["with"]["fetch-depth"] == 0
     step = next(s for s in publish["steps"] if s.get("name") == "Publish release")
+    assert step["if"] == "github.repository == 'Alishahryar1/free-claude-code'"
     assert step["env"]["RELEASE_COMMIT"] == "${{ inputs.release_commit || github.sha }}"
     assert "-m scripts.publish_release" in step["run"]
+
+
+def test_fork_release_is_tagged_and_publishes_only_github_assets() -> None:
+    config = load("fork-release.yml")
+    events = read_workflow_triggers(ROOT / ".github/workflows/fork-release.yml")
+    assert set(events) == {"push"}
+    push = events["push"]
+    assert push is not None
+    assert push["tags"] == ["v*+brightcrest.*"]
+
+    publish = config["jobs"]["publish"]
+    assert publish["if"] == (
+        "startsWith(github.ref, 'refs/tags/v') && contains(github.ref, '+brightcrest.')"
+    )
+    assert publish["permissions"] == {"contents": "write"}
+    build = next(s for s in publish["steps"] if s.get("name") == "Build and validate distributions")
+    assert "uv build --no-sources --out-dir dist" in build["run"]
+    assert "scripts/validate_release.py" in build["run"]
+    release = next(s for s in publish["steps"] if s.get("name") == "Publish GitHub Release")
+    assert "gh release create" in release["run"]
+    assert "uv publish" not in "\n".join(s.get("run", "") for s in publish["steps"])
 
 
 def test_title_edits_only_trigger_the_separate_required_check() -> None:
