@@ -3,7 +3,7 @@ name: Fork release
 on:
   push:
     tags:
-      - "v*+brightcrest.*"
+      - 'v*\\+brightcrest.*'
 
 permissions:
   contents: write
