@@ -14,7 +14,7 @@ Thanks for helping improve Free Claude Code. Keep changes focused, test the beha
 
 Changes to `assets/`, `scripts/`, `src/`, `pyproject.toml`, or `uv.lock` require a title starting with `patch: `, `minor: `, or `major: ` followed by a description. Use exactly one space after the colon.
 
-PRs without changes to those paths must not use a release prefix. Do not edit version numbers. Publishing calculates the version after merge, creates its Git tag, and publishes to PyPI and GitHub Releases.
+PRs without changes to those paths must not use a release prefix. Do not edit package versions manually. Bright-Crest releases are created explicitly by a maintainer with `sh scripts/release.sh MAJOR.MINOR.PATCH+brightcrest.N`; the script builds and validates on Linux, then publishes only to this repository's GitHub Releases. Never publish Fork builds to PyPI.
 
 ## Development Setup
 
