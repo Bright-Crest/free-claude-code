@@ -17,6 +17,7 @@ RELEASE_VERSION_PATTERN = (
     r"(?:\+brightcrest\.(?:0|[1-9][0-9]*))?"
 )
 
+
 def require_files(names: set[str], expected: set[str]) -> None:
     missing = expected - names
     if missing:
