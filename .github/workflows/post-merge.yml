@@ -5,12 +5,6 @@ env:
   UV_PREVIEW_FEATURES: "malware-check"
 
 on:
-  workflow_dispatch:
-    inputs:
-      release_commit:
-        description: Full main commit SHA to retry (defaults to this workflow commit)
-        required: false
-        type: string
   push:
     branches: [main]
 
@@ -76,36 +70,3 @@ jobs:
         with:
           path: ${{ steps.environment.outputs.dependencies-path }}
           key: ${{ steps.environment.outputs.dependencies-key }}
-
-  publish:
-    name: Publish to PyPI
-    if: github.ref == 'refs/heads/main' && github.repository == 'Alishahryar1/free-claude-code'
-    runs-on: macos-latest
-    timeout-minutes: 15
-    environment: pypi
-    permissions:
-      contents: write
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-
-      - name: Set up CI environment
-        id: environment
-        uses: ./.github/actions/ci-environment
-        with:
-          runner-label: macos-latest
-          lookup-only: "true"
-          sync-dependencies: "false"
-
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_REPOSITORY: ${{ github.repository }}
-          RELEASE_COMMIT: ${{ inputs.release_commit || github.sha }}
-          CI_PYTHON: ${{ steps.environment.outputs.python-version }}
-        run: |
-          uv run --no-project --python "$CI_PYTHON" python -m scripts.publish_release \
-            --repository "$RELEASE_REPOSITORY" --commit "$RELEASE_COMMIT"
