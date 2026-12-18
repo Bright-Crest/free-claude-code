@@ -32,6 +32,8 @@ def test_release_script_builds_and_publishes_only_github_assets() -> None:
     assert "gh release upload" in script
     assert "gh release download" in script
     assert "sha256sum" in script
+    assert '[ "$BRANCH" = main ]' in script
+    assert 'elif [ "$RELEASE_DRAFT" = "false" ]' in script
     assert "uv publish" not in script
     assert "scripts/build_macos_launcher.py" not in script
     assert "macos-latest" not in script
