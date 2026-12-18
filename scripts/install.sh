@@ -1653,7 +1653,7 @@ install_free_claude_code() {
     assert_no_fcc_processes_running
     spec=$(package_spec)
 
-    set -- uv tool install --refresh-package free-claude-code --from "$spec"
+    set -- uv tool install --refresh-package free-claude-code
     if [ "$(uname -s)" = "Darwin" ]; then
         # Keep interpreter discovery outside the caller's project. uv can select
         # an installed +gil build but needs the plain version to download it.
