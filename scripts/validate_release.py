@@ -10,6 +10,13 @@ import zipfile
 from email.parser import BytesParser
 from pathlib import Path
 
+RELEASE_VERSION_PATTERN = (
+    r"(?:0|[1-9][0-9]*)\."
+    r"(?:0|[1-9][0-9]*)\."
+    r"(?:0|[1-9][0-9]*)"
+    r"(?:\+brightcrest\.(?:0|[1-9][0-9]*))?"
+)
+
 MACOS_TEMPLATES = {
     f"src/free_claude_code/assets/macos/fcc-desktop-{architecture}"
     for architecture in ("arm64", "x86_64")
@@ -29,10 +36,10 @@ def validate(directory: Path, version: str) -> None:
     name = project["name"]
     if not isinstance(name, str):
         raise ValueError("Release source must declare a project name")
-    if not re.fullmatch(
-        r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version
-    ):
-        raise ValueError("Expected a stable MAJOR.MINOR.PATCH release version")
+    if not re.fullmatch(RELEASE_VERSION_PATTERN, version):
+        raise ValueError(
+            "Expected MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH+brightcrest.N"
+        )
     dynamic = project.get("dynamic")
     if (
         "version" in project
