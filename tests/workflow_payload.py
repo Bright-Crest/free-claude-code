@@ -51,8 +51,10 @@ WorkflowJob = TypedDict(
 )
 
 
-class PullRequestTrigger(TypedDict, total=False):
+class WorkflowTrigger(TypedDict, total=False):
     types: list[str]
+    tags: list[str]
+    branches: list[str]
 
 
 class Workflow(TypedDict, total=False):
@@ -82,11 +84,11 @@ def read_workflow(path: Path) -> Workflow:
     return TypeAdapter(Workflow).validate_python(config, strict=True)
 
 
-def read_workflow_triggers(path: Path) -> dict[str, PullRequestTrigger | None]:
+def read_workflow_triggers(path: Path) -> dict[str, WorkflowTrigger | None]:
     value = _read_yaml(path)
     assert isinstance(value, dict)
     triggers: object = value.get(True)
-    return TypeAdapter(dict[str, PullRequestTrigger | None]).validate_python(
+    return TypeAdapter(dict[str, WorkflowTrigger | None]).validate_python(
         triggers, strict=True
     )
 

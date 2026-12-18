@@ -21,47 +21,6 @@ def load(name: str) -> Workflow:
     return read_workflow(ROOT / ".github/workflows" / name)
 
 
-def test_post_merge_serializes_and_limits_publish_permissions() -> None:
-    config = load("post-merge.yml")
-    assert config["concurrency"] == {
-        "group": "post-merge-main",
-        "cancel-in-progress": False,
-        "queue": "max",
-    }
-    assert len(config["jobs"]) == 2
-    cache = config["jobs"]["warm-dependency-cache"]
-    matrix = cache["strategy"]["matrix"]
-    assert isinstance(matrix, dict)
-    assert {e["os"] for e in matrix["include"]} == {
-        "Linux",
-        "Windows",
-        "macOS",
-    }
-    publish = config["jobs"]["publish"]
-    assert publish["runs-on"] == "macos-latest"
-    assert {e["runner"] for e in matrix["include"]} == set(RUNNERS.values())
-    setup = next(
-        step
-        for step in publish["steps"]
-        if step.get("uses") == "./.github/actions/ci-environment"
-    )
-    assert setup["with"]["runner-label"] == publish["runs-on"]
-    assert "needs" not in publish
-    assert publish["environment"] == "pypi"
-    assert publish["permissions"] == {"contents": "write", "id-token": "write"}
-    assert cache["permissions"] == {"contents": "read"}
-    for job in (cache, publish):
-        assert job["if"] == "github.ref == 'refs/heads/main'"
-        checkout = next(
-            s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")
-        )
-        assert checkout["with"]["ref"] == "${{ github.sha }}"
-        assert checkout["with"]["fetch-depth"] == 0
-    step = next(s for s in publish["steps"] if s.get("name") == "Publish release")
-    assert step["env"]["RELEASE_COMMIT"] == "${{ inputs.release_commit || github.sha }}"
-    assert "-m scripts.publish_release" in step["run"]
-
-
 def test_title_edits_only_trigger_the_separate_required_check() -> None:
     policy = load("version-policy.yml")
     tests = load("tests.yml")
@@ -100,7 +59,7 @@ def test_title_edits_only_trigger_the_separate_required_check() -> None:
 
 
 def test_all_project_setup_jobs_have_history_and_fetch_canonical_tags() -> None:
-    for filename in ("tests.yml", "version-policy.yml", "post-merge.yml"):
+    for filename in ("tests.yml", "version-policy.yml"):
         for job in load(filename)["jobs"].values():
             if any(
                 s.get("uses") == "./.github/actions/ci-environment"

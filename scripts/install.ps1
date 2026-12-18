@@ -31,6 +31,9 @@ if ($PSVersionTable.PSEdition -ne "Core" -and $env:PSModulePath) {
 # Filled from the selected release before installation; placeholders are for dry-run.
 $PythonRequest = "<release-python>"
 $MinUvVersion = "<release-uv-minimum>"
+$FccRepository = "Bright-Crest/free-claude-code"
+$FccReleaseBaseUrl = "https://github.com/$FccRepository/releases"
+$FccRawBaseUrl = "https://raw.githubusercontent.com/$FccRepository"
 $ClaudeInstallUrl = "https://claude.ai/install.ps1"
 $CodexInstallUrl = "https://chatgpt.com/codex/install.ps1"
 $PiInstallUrl = "https://pi.dev/install.ps1"
@@ -40,7 +43,7 @@ $HermesInstallUrl = "https://hermes-agent.nousresearch.com/install.ps1"
 $DshMinimumVersion = "0.2.0-rc.2"
 $DshPackage = "@deepseek-ai/dsh@latest"
 $GrokInstallUrl = "https://x.ai/cli/install.ps1"
-$MuseInstallUrl = "https://raw.githubusercontent.com/Alishahryar1/free-claude-code/main/scripts/install-muse.ps1"
+$MuseInstallUrl = "$FccRawBaseUrl/main/scripts/install-muse.ps1"
 $AgyInstallUrl = "https://antigravity.google/cli/install.ps1"
 $AgyMinimumVersion = "1.5.9"
 $RtkVersion = "0.44.2"
@@ -64,7 +67,7 @@ $script:PiAvailable = $false
 $script:MuseAvailable = $false
 $script:EnableRtkHeadroom = $RtkHeadroom.IsPresent
 $FccInstallVersion = [Environment]::GetEnvironmentVariable("FCC_INSTALL_VERSION")
-$FccReleasePattern = '\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z'
+$FccReleasePattern = '\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\+brightcrest\.(0|[1-9][0-9]*))?\z'
 $script:InstallLog = ""
 $script:InstallLogWarning = $false
 $script:InstallSteps = [ordered] @{}
@@ -181,7 +184,7 @@ function Get-InstallerRetryCommand {
     $installerRef = "main"
     if ($FccInstallVersion) {
         $prefix = "`$env:FCC_INSTALL_VERSION = '$FccInstallVersion'; "
-        $installerRef = "v$FccInstallVersion"
+        $installerRef = [uri]::EscapeDataString("v$FccInstallVersion")
     }
     if ($VoiceLocal) { $options += "-VoiceLocal" }
     if ($TorchBackend) { $options += @("-TorchBackend", $TorchBackend) }
@@ -189,7 +192,7 @@ function Get-InstallerRetryCommand {
     if ($script:InstallerPath -and (Test-Path -LiteralPath $script:InstallerPath -PathType Leaf)) {
         return $prefix + "& " + (Format-Command $script:InstallerPath $options)
     }
-    return $prefix + "& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/Alishahryar1/free-claude-code/$installerRef/scripts/install.ps1'))) " + (($options | ForEach-Object { Format-Argument $_ }) -join " ")
+    return $prefix + "& ([scriptblock]::Create((irm '$FccRawBaseUrl/$installerRef/scripts/install.ps1'))) " + (($options | ForEach-Object { Format-Argument $_ }) -join " ")
 }
 
 function Show-InstallReport {
@@ -1801,10 +1804,11 @@ function Ensure-Uv {
 }
 
 function Get-PackageSpec {
-    $spec = if ($VoiceLocal) { "free-claude-code[voice_local]" } else { "free-claude-code" }
-    if ($FccInstallVersion) { $spec += "==$FccInstallVersion" }
-    elseif ($DryRun) { $spec += "==<selected-release>" }
-    return $spec
+    $packageName = if ($VoiceLocal) { "free-claude-code[voice_local]" } else { "free-claude-code" }
+    $version = if ($FccInstallVersion) { $FccInstallVersion } else { "<selected-release>" }
+    $encodedVersion = [uri]::EscapeDataString($version)
+    $wheelUrl = "https://github.com/$FccRepository/releases/download/v$encodedVersion/free_claude_code-$encodedVersion-py3-none-any.whl"
+    return "$packageName @ $wheelUrl"
 }
 
 function Install-FreeClaudeCode {
@@ -2055,23 +2059,23 @@ function Get-InstalledFccVersion {
 }
 
 function Compare-FccVersions {
-    # Returns older, current, or newer for an installed version against a release.
+    # Compare canonical upstream releases and Bright-Crest PEP 440 local builds.
     param([string] $Installed, [string] $Release)
 
-    $pattern = '\A(\d+)\.(\d+)\.(\d+)(.*)\z'
-    if ($Release -cnotmatch $pattern -or $Matches[4]) { return $null }
+    $pattern = '\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\+brightcrest\.(0|[1-9]\d*))?\z'
+    if ($Release -cnotmatch $pattern) { return $null }
     $releaseParts = @([Numerics.BigInteger]::Parse($Matches[1]), [Numerics.BigInteger]::Parse($Matches[2]), [Numerics.BigInteger]::Parse($Matches[3]))
+    $releaseBuild = if ($Matches[4]) { [Numerics.BigInteger]::Parse($Matches[4]) } else { [Numerics.BigInteger]::Zero }
     if ($Installed -cnotmatch $pattern) { return $null }
     $installedParts = @([Numerics.BigInteger]::Parse($Matches[1]), [Numerics.BigInteger]::Parse($Matches[2]), [Numerics.BigInteger]::Parse($Matches[3]))
-    $suffix = $Matches[4]
+    $installedBuild = if ($Matches[4]) { [Numerics.BigInteger]::Parse($Matches[4]) } else { [Numerics.BigInteger]::Zero }
     for ($i = 0; $i -lt 3; $i++) {
         if ($installedParts[$i] -gt $releaseParts[$i]) { return "newer" }
         if ($installedParts[$i] -lt $releaseParts[$i]) { return "older" }
     }
-    # Local and post builds follow the release; dev and pre-releases precede it.
-    if (-not $suffix) { return "current" }
-    if ($suffix -cmatch '\A(\+|\.post)') { return "newer" }
-    return "older"
+    if ($installedBuild -gt $releaseBuild) { return "newer" }
+    if ($installedBuild -lt $releaseBuild) { return "older" }
+    return "current"
 }
 
 function Test-FccUpdateNeeded {
@@ -2097,17 +2101,19 @@ function Invoke-SelectedReleaseInstaller {
 
     try {
         if (-not $FccInstallVersion) {
-            $releaseBase = "https://github.com/Alishahryar1/free-claude-code/releases"
+            $releaseBase = $FccReleaseBaseUrl
             $response = Invoke-WebRequest -Uri "$releaseBase/latest" -UseBasicParsing -TimeoutSec 10 -MaximumRedirection 5
             $selectedUrl = if ($response.BaseResponse.PSObject.Properties['ResponseUri']) {
                 $response.BaseResponse.ResponseUri.AbsoluteUri
             } else { $response.BaseResponse.RequestMessage.RequestUri.AbsoluteUri }
+            $selectedUrl = [uri]::UnescapeDataString($selectedUrl)
             $prefix = "$releaseBase/tag/v"
             if (-not $selectedUrl.StartsWith($prefix, [StringComparison]::Ordinal)) { throw "GitHub returned an unexpected FCC release URL." }
             $FccInstallVersion = $selectedUrl.Substring($prefix.Length)
             if ($FccInstallVersion -cnotmatch $FccReleasePattern) { throw "GitHub did not return a canonical FCC release version." }
         }
-        $text = Invoke-RestMethod -Uri "https://raw.githubusercontent.com/Alishahryar1/free-claude-code/v$FccInstallVersion/scripts/install.ps1" -TimeoutSec 10 -MaximumRedirection 5
+        $encodedVersion = [uri]::EscapeDataString($FccInstallVersion)
+        $text = Invoke-RestMethod -Uri "$FccRawBaseUrl/v$encodedVersion/scripts/install.ps1" -TimeoutSec 10 -MaximumRedirection 5
         if ($text -isnot [string] -or [string]::IsNullOrWhiteSpace($text)) { throw "The installer for FCC $FccInstallVersion was empty or invalid." }
         $installer = [scriptblock]::Create($text)
     } catch {
@@ -2168,7 +2174,8 @@ function Read-ToolchainRequirements {
 }
 
 function Get-ReleaseToolchain {
-    $metadataUrl = "https://raw.githubusercontent.com/Alishahryar1/free-claude-code/v$FccInstallVersion/pyproject.toml"
+    $encodedVersion = [uri]::EscapeDataString($FccInstallVersion)
+    $metadataUrl = "$FccRawBaseUrl/v$encodedVersion/pyproject.toml"
     $text = Invoke-RestMethod -Uri $metadataUrl -TimeoutSec 10 -MaximumRedirection 5 -ErrorAction Stop
     if ($text -isnot [string]) { throw "Invalid pyproject.toml response for FCC $FccInstallVersion." }
     return Read-ToolchainRequirements -Text $text
@@ -2185,7 +2192,7 @@ if ($RemainingArgs.Count -gt 0) {
 }
 
 if ($FccInstallVersion -and $FccInstallVersion -cnotmatch $FccReleasePattern) {
-    throw "FCC_INSTALL_VERSION must be a canonical major.minor.patch release."
+    throw "FCC_INSTALL_VERSION must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH+brightcrest.N."
 }
 
 if ((-not [string]::IsNullOrWhiteSpace($TorchBackend)) -and (-not $VoiceLocal)) {
